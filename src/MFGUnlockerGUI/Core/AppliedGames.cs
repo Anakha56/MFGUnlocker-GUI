@@ -25,20 +25,35 @@ namespace MFGUnlockerGUI.Core
         }
 
         /// <summary>
-        /// Entries for the Game picker: every game this tool has installed into, plus the game now open
-        /// ("folder — not installed yet") when it has no installed record. Sorted by text.
+        /// Entries for the Game picker: every game this tool has installed into, then the listed games found on this PC,
+        /// plus the game now open ("folder — not installed yet") when it is neither. Installed first, then by text.
         /// </summary>
-        public static List<Entry> BuildEntries(IEnumerable<GameRecord> records, string openRoot)
+        public static List<Entry> BuildEntries(IEnumerable<GameRecord> records, string openRoot, IEnumerable<DetectedGame> found = null)
         {
             var list = new List<Entry>();
             if (records != null)
                 foreach (var r in records)
                     if (r != null && !string.IsNullOrEmpty(r.InstalledName))
                         list.Add(new Entry { Root = r.GameRoot, Text = Display(r), Recorded = true });
+            var extra = (found ?? new DetectedGame[0]).Where(f => !list.Any(e => Overlap(e.Root, f.Root))).ToList();
+            foreach (var f in extra)
+                list.Add(new Entry
+                {
+                    Root = f.Root,
+                    Text = f.Title + " — on the official list, not installed yet"
+                        + (extra.Count(o => o.Title == f.Title) > 1 ? " (" + f.Root + ")" : "")
+                });
             if (!string.IsNullOrEmpty(openRoot) &&
                 !list.Any(e => string.Equals(Trim(e.Root), Trim(openRoot), StringComparison.OrdinalIgnoreCase)))
                 list.Add(new Entry { Root = openRoot, Text = FolderName(openRoot) + " — not installed yet", Recorded = false });
-            return list.OrderBy(e => e.Text, StringComparer.OrdinalIgnoreCase).ToList();
+            return list.OrderByDescending(e => e.Recorded).ThenBy(e => e.Text, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>The same folder, or one inside the other (a game may be recorded by its Content folder or the one above).</summary>
+        private static bool Overlap(string a, string b)
+        {
+            a = Trim(a) + "\\"; b = Trim(b) + "\\";
+            return a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string Trim(string root) { return (root ?? "").TrimEnd('\\', '/'); }

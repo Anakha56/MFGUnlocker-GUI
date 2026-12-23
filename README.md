@@ -24,6 +24,7 @@ It comes with no warranty and no promise of support (see [LICENSE](LICENSE)).
 
 ## What it does
 
+- **Finds your installed games** that are on dashdogy's compatibility list and shows them in the game list, so you don't have to look for their folders. It reads the records kept by Windows, Steam, GOG, Epic and the Xbox app. Tested with Steam, GOG and Battle.net; Epic, EA, Ubisoft and Xbox games are untested. Any other game can be added by hand.
 - **Finds the real game program**, not the launcher, and the folder the mod must go in.
 - **Recognises the game engine** (Unreal, Unity, RE Engine, REDengine) to choose which filename to try first.
 - **Checks for anti-cheat** (EasyAntiCheat, BattlEye and others) and refuses to install if it finds any.
@@ -31,6 +32,7 @@ It comes with no warranty and no promise of support (see [LICENSE](LICENSE)).
 - **Picks a filename the game will load**, using dashdogy's compatibility list (community reports) when the game is listed. It never uses a name another file or mod already uses.
 - **Downloads MFG Unlocker from dashdogy's official GitHub releases**, only after you agree. It checks the download against dashdogy's published SHA-256 checksums.
 - **Troubleshooting:** if the mod's menu doesn't appear, it checks whether Windows blocked it, then offers the next filename to try. It also has the advice from dashdogy's troubleshooting guide.
+- **Warns when a game also needs REFramework**, according to dashdogy's list.
 - **Upgrade and uninstall**, plus a game list so you can upgrade each game when a new version comes out.
 - **XeMFG for AMD and Intel cards (experimental):** sets up dashdogy's "XeMFG standalone" route, where MFG Unlocker runs Intel's XeSS frame generation. It downloads the two files it needs from [Intel's official XeSS release](https://github.com/intel/xess/releases/tag/v3.0.2), only after you agree, and checks their fingerprints. RTX owners can add it too, as an option.
 
@@ -39,7 +41,8 @@ It comes with no warranty and no promise of support (see [LICENSE](LICENSE)).
 - It never overwrites or deletes a file it didn't put there. Old mod files are moved to a backup folder (it keeps the 3 most recent per game).
 - It never asks for administrator rights. If a game folder is locked, it tells you, and you decide whether to run it as administrator.
 - It never turns off or works around Windows security (Smart App Control, SmartScreen, Defender).
-- It never sends anything anywhere. It only downloads from dashdogy's GitHub pages and, for XeMFG, Intel's XeSS release page.
+- It never installs into a game by itself, even one it found for you.
+- It never sends anything anywhere, including which games you have. It only downloads from dashdogy's GitHub pages and, for XeMFG, Intel's XeSS release page.
 - **It doesn't include MFG Unlocker or Intel's files.** The mod is always downloaded from dashdogy's own releases, and Intel's XeSS files from Intel's.
 - It never changes the mod's settings for you. You turn XeMFG on yourself, in the mod's menu.
 
@@ -53,7 +56,7 @@ It comes with no warranty and no promise of support (see [LICENSE](LICENSE)).
 
 1. Download the `MFGUnlockerGUI_v….zip` file from [Releases](../../releases). Right-click it, choose **Extract All…**, then put `MFGUnlockerGUI.exe` anywhere you like. There's no installer. The release notes list the zip's SHA-256 fingerprint if you want to check your download.
 2. Run it. The first time, it offers to download the latest MFG Unlocker and shows the release notes. Click OK.
-3. Click **Add a game…** and pick the game's install folder.
+3. Pick your game from the **Game** list. If it isn't there, click **Add a game…** and choose its install folder.
 4. Check what it found, then click **Install**.
 5. Start the game and press **Backspace** for the mod's menu. Come back and click **It worked** or **It didn't work…**.
 

@@ -16,7 +16,14 @@ namespace MFGUnlockerGUI.Core
 
     public class CompatEntry
     {
+        /// <summary>The name in the list, with any note, e.g. "DOOM: The Dark Ages (Vulkan)".</summary>
         public string Game { get; set; }
+        /// <summary>The name alone, e.g. "DOOM: The Dark Ages".</summary>
+        public string Title { get; set; }
+        /// <summary>Marked * in the list: the game needs the RTXMFG-Streamline folder, which this tool doesn't add yet.</summary>
+        public bool NeverHadDlss { get; set; }
+        /// <summary>Marked † in the list: usually crashes at launch with the mod unless REFramework is there too.</summary>
+        public bool NeedsReframework { get; set; }
         public IReadOnlyList<string> Use { get; set; }
         public IReadOnlyList<string> AlsoLoaded { get; set; }
         public IReadOnlyList<DontUse> DontUse { get; set; }
@@ -107,9 +114,15 @@ namespace MFGUnlockerGUI.Core
                 if (cells.Length < 2) continue;
                 if (cells[0].Equals("Game", StringComparison.OrdinalIgnoreCase)) continue;
                 if (cells[0].Length == 0 || Regex.IsMatch(cells[0], @"^:?-+:?$")) continue;
+                // Marks after the name: \* = never had DLSS, † = also needs REFramework (see the text above the table).
+                var game = Regex.Replace(cells[0], @"\s*(\\\*|\u2020)", "").Trim();
+                if (game.Length == 0) continue;
                 list.Add(new CompatEntry
                 {
-                    Game = cells[0],
+                    Game = game,
+                    Title = Regex.Replace(game, @"\s*\([^)]*\)\s*$", "").Trim(),
+                    NeverHadDlss = cells[0].Contains(@"\*"),
+                    NeedsReframework = cells[0].Contains("\u2020"),
                     Use = Names(cells.ElementAtOrDefault(1)),
                     AlsoLoaded = Names(cells.ElementAtOrDefault(2)),
                     DontUse = Dont(cells.ElementAtOrDefault(3))
@@ -188,7 +201,7 @@ namespace MFGUnlockerGUI.Core
             return sb.ToString();
         }
 
-        static string[] Tokens(string s)
+        internal static string[] Tokens(string s)
         {
             if (string.IsNullOrEmpty(s)) return new string[0];
             return Regex.Split(s.ToLowerInvariant(), "[^a-z0-9]+").Where(t => t.Length > 0).ToArray();
@@ -222,7 +235,7 @@ namespace MFGUnlockerGUI.Core
             if (hints.Count == 0) return null;
             foreach (var h in hints)
             {
-                var e = Games.FirstOrDefault(g => Normalize(g.Game) == h);
+                var e = Games.FirstOrDefault(g => Normalize(g.Game) == h) ?? Games.FirstOrDefault(g => Normalize(g.Title) == h);
                 if (e != null) { exact = true; return e; }
             }
             // Strong match: the game's whole word sequence appears inside the hint's words

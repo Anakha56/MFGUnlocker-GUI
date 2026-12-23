@@ -29,6 +29,8 @@ namespace MFGUnlockerGUI.Core
         public CompatEntry Compat { get; set; }
         /// <summary>False means Compat (if any) is only a loose "contains" match and must be shown as a possible match.</summary>
         public bool CompatExact { get; set; }
+        /// <summary>The list says this game needs REFramework (a dinput8.dll beside the game), and it isn't there.</summary>
+        public bool ReframeworkMissing { get; set; }
         public FilenameAdvice Advice { get; set; }
         public InstallStatus Status { get; set; }
         public string InstalledFile { get; set; }
@@ -107,6 +109,7 @@ namespace MFGUnlockerGUI.Core
                 a.XessRecorded = record != null && !string.IsNullOrEmpty(record.XessVersion);
                 a.XessInPlace = a.XessRecorded && _installer.CheckXess(record) == null;
                 a.XeMfgOnInSettings = Installer.XeMfgOnInSettings(a.TargetDir);
+                a.ReframeworkMissing = a.CompatExact && a.Compat.NeedsReframework && !File.Exists(Path.Combine(a.TargetDir, "dinput8.dll"));
                 a.Advice = FilenameAdvisor.Advise(a.TargetDir, a.Engine, a.CompatExact ? a.Compat : null,
                     record != null ? record.FailedNames : null, record != null ? record.WorkingName : null);
             }

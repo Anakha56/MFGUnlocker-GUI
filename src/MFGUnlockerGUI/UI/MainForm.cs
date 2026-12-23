@@ -54,6 +54,8 @@ namespace MFGUnlockerGUI.UI
         private readonly TextBox _path = new TextBox { ReadOnly = true, BorderStyle = BorderStyle.None, TabStop = false };
         private readonly Button _browse = new Button { Text = "Add a game…", AutoSize = true };
         private bool _hasEntries;
+        /// <summary>Installed games that are on dashdogy's list, found by reading the launchers' records.</summary>
+        private List<DetectedGame> _found = new List<DetectedGame>();
         private bool _folderGone;   // the open game is a saved record whose folder no longer exists
         private readonly ListView _findings = new ListView { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.None, MultiSelect = false };
         private readonly ComboBox _exeBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Visible = false };
@@ -245,8 +247,34 @@ namespace MFGUnlockerGUI.UI
             ShowTemplateStatus();
             UpdateButtons();
 
-            var _ = RefreshOnlineAsync();   // background; never blocks the window
+            var _ = BackgroundAsync();   // never blocks the window
             await CheckUpdateAsync(false);
+        }
+
+        private async Task BackgroundAsync()
+        {
+            try
+            {
+                await FindInstalledAsync();   // with the stored list, so it works offline too
+                var before = _table;
+                await RefreshOnlineAsync();
+                if (!ReferenceEquals(before, _table)) await FindInstalledAsync();
+            }
+            catch (Exception ex) { Program.LogError(ex); }   // auto-detect is a convenience; "Add a game…" always works
+        }
+
+        /// <summary>Looks for installed games that are on dashdogy's list and adds them to the Game picker. Read-only.</summary>
+        private async Task FindInstalledAsync()
+        {
+            var table = _table;
+            var found = await Task.Run(() => InstalledGames.OnList(InstalledGames.All(), table));
+            while (!IsDisposed && _applied.DroppedDown) await Task.Delay(200);   // don't change the list under the mouse
+            if (IsDisposed || found.Select(f => f.Title + "|" + f.Root).SequenceEqual(_found.Select(f => f.Title + "|" + f.Root))) return;
+            _found = found;
+            RefreshApplied();
+            UpdateButtons();
+            if (_a == null && _message.Text.Length == 0 && _hasEntries)
+                _message.Text = "Pick a game from the list above, or click Add a game…";
         }
 
         private CompatibilityTable LoadCachedTable()
@@ -378,8 +406,8 @@ namespace MFGUnlockerGUI.UI
         }
 
         /// <summary>
-        /// Fills the Game picker: every game with an installed record, plus the open game
-        /// ("... — not installed yet") when it has none; selects the one now shown.
+        /// Fills the Game picker: every game with an installed record, the listed games found on this PC, and the
+        /// open game ("... — not installed yet") when it is neither; selects the one now shown.
         /// </summary>
         private void RefreshApplied()
         {
@@ -388,7 +416,7 @@ namespace MFGUnlockerGUI.UI
             try
             {
                 _applied.Items.Clear();
-                var entries = AppliedGames.BuildEntries(_state == null ? null : _state.All(), _a != null ? _a.GameRoot : null);
+                var entries = AppliedGames.BuildEntries(_state == null ? null : _state.All(), _a != null ? _a.GameRoot : null, _found);
                 _hasEntries = entries.Count > 0;
                 if (!_hasEntries)
                 {
@@ -575,6 +603,8 @@ namespace MFGUnlockerGUI.UI
                         + (a.Compat.Use != null && a.Compat.Use.Count > 0 ? " – file name: " + string.Join(", ", a.Compat.Use) : "") + ListDate(), "");
                 else
                     AddFinding(WARN, "Possible match in upstream list (from player reports): " + a.Compat.Game + " — check this is your game" + ListDate(), "");
+                if (a.ReframeworkMissing)
+                    AddFinding(WARN, "Install the REFramework mod first, or this game usually crashes at launch", "dinput8.dll not found");
 
                 if (_gpuClass == GpuClass.NvidiaRtx50 && _gpuKnown)
                     AddFinding(OK, "RTX 50 has Multi Frame Generation built in; the mod mainly adds its menu.", "");

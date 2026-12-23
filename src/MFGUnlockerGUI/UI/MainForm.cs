@@ -540,7 +540,7 @@ namespace MFGUnlockerGUI.UI
                 else if (a.XessForeign) AddFinding(WARN, "An RTXMFG-XeSS folder is already here (not added by this tool); it is left as it is", xeWhere);
                 if (a.XeMfgOnInSettings)
                     AddFinding(WARN, "The mod's settings file has \"XeMFG standalone\" switched on" + (a.Status == InstallStatus.Installed ? "" : ", so installing will switch it on again")
-                        + ". XeMFG is experimental and can crash some games.", a.TargetDir != null ? Rel(Path.Combine(a.TargetDir, Installer.SettingsFileName)) : "");
+                        + ". XeMFG is experimental and can crash some games.", a.TargetDir != null ? Rel(ModFiles.Settings(a.TargetDir).FirstOrDefault() ?? a.TargetDir) : "");
 
                 switch (a.Status)
                 {

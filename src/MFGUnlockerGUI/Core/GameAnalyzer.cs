@@ -24,7 +24,7 @@ namespace MFGUnlockerGUI.Core
         public bool XessRecorded { get; set; }
         /// <summary>An RTXMFG-XeSS folder is here that this tool didn't make.</summary>
         public bool XessForeign { get; set; }
-        /// <summary>The mod's settings file beside the game has "XeMFG standalone" switched on.</summary>
+        /// <summary>The mod's settings file for this game has "XeMFG standalone" switched on.</summary>
         public bool XeMfgOnInSettings { get; set; }
         public CompatEntry Compat { get; set; }
         /// <summary>False means Compat (if any) is only a loose "contains" match and must be shown as a possible match.</summary>

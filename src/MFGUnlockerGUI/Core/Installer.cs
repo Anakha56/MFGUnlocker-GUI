@@ -18,7 +18,7 @@ namespace MFGUnlockerGUI.Core
     public class Installer
     {
         public const string AccessDeniedMessage = "Windows won't let MFGUnlocker GUI change files in this folder. Some game folders (often Microsoft Store / Game Pass) are protected. If you want to try anyway: close MFGUnlocker GUI, right-click it and choose \"Run as administrator\". That is your choice; the tool never asks for admin rights itself.";
-        public const string SettingsFileName = "RTXMFG-Universal.json";
+        public const string SettingsFileName = ModFiles.SettingsName;
 
         private readonly StateStore _state;
         private readonly BackupManager _backup;
@@ -39,7 +39,7 @@ namespace MFGUnlockerGUI.Core
             new System.Text.RegularExpressions.Regex("\"xemfgStandalone\"\\s*:\\s*(1|true)\\b");
 
         /// <summary>
-        /// Read-only. True when the mod's settings file beside the game has "XeMFG standalone" switched on.
+        /// Read-only. True when the mod's settings file for this game has "XeMFG standalone" switched on.
         /// That file survives an uninstall (unless moved to a backup), so a reinstall would switch XeMFG on again.
         /// </summary>
         public static bool XeMfgOnInSettings(string targetDir)
@@ -47,8 +47,8 @@ namespace MFGUnlockerGUI.Core
             if (string.IsNullOrEmpty(targetDir)) return false;
             try
             {
-                var p = Path.Combine(targetDir, SettingsFileName);
-                return File.Exists(p) && XeMfgOnSetting.IsMatch(File.ReadAllText(p));
+                var p = ModFiles.Settings(targetDir).FirstOrDefault();
+                return p != null && XeMfgOnSetting.IsMatch(File.ReadAllText(p));
             }
             catch (IOException) { return false; }
             catch (UnauthorizedAccessException) { return false; }
@@ -336,14 +336,14 @@ namespace MFGUnlockerGUI.Core
                 }
 
                 var extra = new List<string>();
-                var settingsFile = Path.Combine(rec.TargetDir, SettingsFileName);
-                if (removeSettings) { if (File.Exists(settingsFile)) extra.Add(settingsFile); }
+                var settingsFiles = ModFiles.Settings(rec.TargetDir);
+                if (removeSettings) extra.AddRange(settingsFiles);
                 else if (XeMfgOnInSettings(rec.TargetDir))
                     note += " The mod's settings file was kept and still has \"XeMFG standalone\" switched on, so a reinstall will switch it on again."
-                        + " If XeMFG caused problems, move " + SettingsFileName + " out of the game folder before reinstalling.";
-                else if (File.Exists(settingsFile))
+                        + " If XeMFG caused problems, move " + ModFiles.Relative(rec.TargetDir, settingsFiles[0]) + " out of the game folder before reinstalling.";
+                else if (settingsFiles.Count > 0)
                     note += " The mod's settings file was kept, so your menu choices come back if you reinstall.";
-                if (removeLogs && Directory.Exists(rec.TargetDir)) extra.AddRange(Directory.GetFiles(rec.TargetDir, "RTXMFG-*.log"));
+                if (removeLogs) extra.AddRange(ModFiles.Logs(rec.TargetDir));
                 if (extra.Count > 0)
                 {
                     _backup.NewBackup(gameRoot, extra); // moved to a backup, recoverable

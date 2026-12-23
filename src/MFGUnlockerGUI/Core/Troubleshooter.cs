@@ -41,7 +41,7 @@ namespace MFGUnlockerGUI.Core
             if (!string.IsNullOrEmpty(r.TargetDir)) dirs.Add(r.TargetDir);
             dirs.Add(tempDir ?? Path.GetTempPath());
             foreach (var d in dirs.Where(d => !string.IsNullOrEmpty(d)).Distinct(StringComparer.OrdinalIgnoreCase))
-                foreach (var f in Logs(d))
+                foreach (var f in ModFiles.Logs(d))
                     if (File.GetLastWriteTimeUtc(f) >= r.InstalledUtc) return LogVerdict.Loaded;
             return LogVerdict.NotLoaded;
         }
@@ -62,7 +62,11 @@ namespace MFGUnlockerGUI.Core
             return null;
         }
 
-        /// <summary>Sets Rtx30FlipMetering=0 under [Compatibility] in RTX40MFG-UI.ini, backing the file up first.</summary>
+        /// <summary>
+        /// Sets Rtx30FlipMetering=0 under [Compatibility] in RTX40MFG-UI.ini, backing the file up first.
+        /// Written beside the game on purpose, for every mod version: older ones read it there, and V1.8.0 and
+        /// later merge its keys into MFG-Unlocker\RTX40MFG-UI.ini at the next launch.
+        /// </summary>
         public string SetRtx30FlipMetering(GameRecord r, BackupManager b)
         {
             if (_isRunning(r.ExePath))
@@ -144,9 +148,8 @@ namespace MFGUnlockerGUI.Core
             foreach (var d in new[] { Path.GetDirectoryName(r.ExePath ?? ""), r.TargetDir, Path.GetTempPath() }
                 .Where(d => !string.IsNullOrEmpty(d) && Directory.Exists(d)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                sources.AddRange(Logs(d));
-                var st = Path.Combine(d, "RTXMFG-Universal.status.json");
-                if (File.Exists(st)) sources.Add(st);
+                sources.AddRange(ModFiles.Logs(d));
+                sources.AddRange(ModFiles.StatusFiles(d));
             }
             foreach (var s in sources.Distinct(StringComparer.OrdinalIgnoreCase))
             {
@@ -174,12 +177,6 @@ namespace MFGUnlockerGUI.Core
         }
 
         // ---- helpers ----
-
-        private static IEnumerable<string> Logs(string dir)
-        {
-            try { return Directory.Exists(dir) ? Directory.GetFiles(dir, "RTXMFG-*.log") : new string[0]; }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return new string[0]; }
-        }
 
         /// <summary>
         /// Code Integrity events 3033, 3034 and 3077 since the install time whose XML names the DLL.

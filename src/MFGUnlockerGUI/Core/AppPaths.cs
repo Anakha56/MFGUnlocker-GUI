@@ -14,6 +14,7 @@ namespace MFGUnlockerGUI.Core
             StateFile = Path.Combine(root, "state.json");
             CompatCache = Path.Combine(root, "compat-cache.json");
             KnownHashesFile = Path.Combine(root, "known-hashes.json");
+            Xess = Path.Combine(root, "xess");
             Directory.CreateDirectory(Root);
             Directory.CreateDirectory(Templates);
             Directory.CreateDirectory(Backups);
@@ -36,5 +37,7 @@ namespace MFGUnlockerGUI.Core
         public string StateFile { get; private set; }
         public string CompatCache { get; private set; }
         public string KnownHashesFile { get; private set; }
+        /// <summary>Intel's XeSS files, one folder per version. Created only when they are downloaded.</summary>
+        public string Xess { get; private set; }
     }
 }

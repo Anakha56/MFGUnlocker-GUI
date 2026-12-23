@@ -24,11 +24,136 @@ namespace MFGUnlockerGUI.Core
         private readonly BackupManager _backup;
         private readonly TemplateStore _templates;
         private readonly Func<string, bool> _isRunning;
+        private readonly XessStore _xess;
 
-        public Installer(StateStore s, BackupManager b, TemplateStore t, Func<string, bool> isRunning = null)
+        public Installer(StateStore s, BackupManager b, TemplateStore t, Func<string, bool> isRunning = null, XessStore xess = null)
         {
             _state = s; _backup = b; _templates = t;
             _isRunning = isRunning ?? GameProcess.IsRunning;
+            _xess = xess;
+        }
+
+        // ---------- XeMFG (Intel's XeSS files) ----------
+
+        private static readonly System.Text.RegularExpressions.Regex XeMfgOnSetting =
+            new System.Text.RegularExpressions.Regex("\"xemfgStandalone\"\\s*:\\s*(1|true)\\b");
+
+        /// <summary>
+        /// Read-only. True when the mod's settings file beside the game has "XeMFG standalone" switched on.
+        /// That file survives an uninstall (unless moved to a backup), so a reinstall would switch XeMFG on again.
+        /// </summary>
+        public static bool XeMfgOnInSettings(string targetDir)
+        {
+            if (string.IsNullOrEmpty(targetDir)) return false;
+            try
+            {
+                var p = Path.Combine(targetDir, SettingsFileName);
+                return File.Exists(p) && XeMfgOnSetting.IsMatch(File.ReadAllText(p));
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        public static string XessDir(string targetDir)
+        {
+            return Path.Combine(targetDir ?? "", XessStore.GameFolderName);
+        }
+
+        /// <summary>True when an RTXMFG-XeSS folder is beside the game but this tool didn't make it.</summary>
+        public bool XessFolderIsForeign(string gameRoot, string targetDir)
+        {
+            if (string.IsNullOrEmpty(targetDir)) return false;
+            var rec = _state.Get(gameRoot);
+            var dir = XessDir(targetDir);
+            return Directory.Exists(dir) && (rec == null || string.IsNullOrEmpty(rec.XessVersion) || !SameDir(rec.TargetDir, targetDir));
+        }
+
+        /// <summary>Read-only. Null when this tool's XeSS files are all in place and unchanged; otherwise a plain-English problem.</summary>
+        public string CheckXess(GameRecord rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.TargetDir)) return "MFG Unlocker is not installed by this tool in this game.";
+            if (string.IsNullOrEmpty(rec.XessVersion)) return "Intel's XeSS files haven't been added to this game by this tool.";
+            if (_xess == null) return "Intel's XeSS files can't be checked.";
+            var dir = XessDir(rec.TargetDir);
+            if (!Directory.Exists(dir)) return "The " + XessStore.GameFolderName + " folder is missing (a game update or repair may have removed it).";
+            var missing = new List<string>();
+            var changed = new List<string>();
+            foreach (var f in _xess.Package.Files)
+            {
+                var p = Path.Combine(dir, f.Name);
+                if (!File.Exists(p)) missing.Add(f.Name);
+                else if (!_xess.IsOurs(f.Name, Hashing.Sha256File(p))) changed.Add(f.Name);
+            }
+            if (changed.Count > 0) return "These files in " + XessStore.GameFolderName + " have changed since this tool put them there: " + string.Join(", ", changed) + ". The tool leaves them alone.";
+            if (missing.Count > 0) return "These files are missing from " + XessStore.GameFolderName + ": " + string.Join(", ", missing) + ".";
+            return null;
+        }
+
+        /// <summary>
+        /// Puts Intel's XeSS files in RTXMFG-XeSS beside the installed mod (or puts missing ones back).
+        /// Refuses a folder this tool didn't make, and never replaces a file that isn't its own.
+        /// </summary>
+        public InstallResult InstallXess(string gameRoot)
+        {
+            return Guard(() =>
+            {
+                var rec = _state.Get(gameRoot);
+                if (rec == null || string.IsNullOrEmpty(rec.InstalledName)) return InstallResult.Fail("MFG Unlocker is not installed by this tool in this game.");
+                var stop = Preflight(rec.ExePath, rec.TargetDir);
+                if (stop != null) return stop;
+                if (_xess == null || !_xess.IsReady()) return InstallResult.Fail("Intel's XeSS files haven't been downloaded yet, so XeMFG was not set up.");
+                var dir = XessDir(rec.TargetDir);
+                if (File.Exists(dir)) return InstallResult.Fail("There is a file called " + XessStore.GameFolderName + " in the game folder, so XeMFG was not set up. Nothing was changed.");
+                if (Directory.Exists(dir) && string.IsNullOrEmpty(rec.XessVersion))
+                    return InstallResult.Fail("An " + XessStore.GameFolderName + " folder is already in the game folder and this tool didn't make it, so it was left alone. If you set it up yourself, MFG Unlocker will use it as it is.");
+
+                foreach (var f in _xess.Package.Files)
+                {
+                    var p = Path.Combine(dir, f.Name);
+                    if (File.Exists(p) && !_xess.IsOurs(f.Name, Hashing.Sha256File(p)))
+                        return InstallResult.Fail(f.Name + " in " + XessStore.GameFolderName + " has changed since this tool put it there, so it was left alone. Nothing was changed.");
+                }
+
+                Directory.CreateDirectory(dir);
+                rec.XessVersion = _xess.Package.Version;   // recorded first, so a half-finished copy is still known as ours
+                _state.Save(rec);
+                int added = 0;
+                foreach (var f in _xess.Package.Files)
+                {
+                    var p = Path.Combine(dir, f.Name);
+                    if (File.Exists(p)) continue;   // already ours and unchanged (checked above)
+                    var tmp = Path.Combine(dir, ".mfgunlocker-" + Guid.NewGuid().ToString("N") + ".tmp");
+                    try
+                    {
+                        File.Copy(_xess.PathOf(f), tmp, false);
+                        if (!_xess.IsOurs(f.Name, Hashing.Sha256File(tmp))) throw new IOException("The copied " + f.Name + " did not verify.");
+                        File.Move(tmp, p);
+                        tmp = null;
+                        added++;
+                    }
+                    finally { if (tmp != null) try { File.Delete(tmp); } catch { } }
+                }
+                return InstallResult.Good(added == 0
+                    ? "Intel's XeSS files were already in place."
+                    : "Added Intel's XeSS " + _xess.Package.Version + " files in " + XessStore.GameFolderName + ".");
+            });
+        }
+
+        /// <summary>Deletes only this tool's unchanged XeSS files, and the folder if that leaves it empty. Returns a note for the user.</summary>
+        private string RemoveXess(GameRecord rec)
+        {
+            if (string.IsNullOrEmpty(rec.XessVersion) || string.IsNullOrEmpty(rec.TargetDir)) return "";
+            var dir = XessDir(rec.TargetDir);
+            if (!Directory.Exists(dir)) return "";
+            if (_xess == null) return " The " + XessStore.GameFolderName + " folder was left in place.";
+            foreach (var p in Directory.GetFiles(dir))
+                if (_xess.IsOurs(Path.GetFileName(p), Hashing.Sha256File(p))) File.Delete(p);   // our own verified file
+            if (Directory.GetFileSystemEntries(dir).Length == 0)
+            {
+                Directory.Delete(dir, false);
+                return " Removed Intel's XeSS files.";
+            }
+            return " Some files in " + XessStore.GameFolderName + " weren't put there by this tool (or have changed), so they and the folder were left.";
         }
 
         // ---------- status ----------
@@ -211,13 +336,24 @@ namespace MFGUnlockerGUI.Core
                 }
 
                 var extra = new List<string>();
-                if (removeSettings) { var s = Path.Combine(rec.TargetDir, SettingsFileName); if (File.Exists(s)) extra.Add(s); }
+                var settingsFile = Path.Combine(rec.TargetDir, SettingsFileName);
+                if (removeSettings) { if (File.Exists(settingsFile)) extra.Add(settingsFile); }
+                else if (XeMfgOnInSettings(rec.TargetDir))
+                    note += " The mod's settings file was kept and still has \"XeMFG standalone\" switched on, so a reinstall will switch it on again."
+                        + " If XeMFG caused problems, move " + SettingsFileName + " out of the game folder before reinstalling.";
+                else if (File.Exists(settingsFile))
+                    note += " The mod's settings file was kept, so your menu choices come back if you reinstall.";
                 if (removeLogs && Directory.Exists(rec.TargetDir)) extra.AddRange(Directory.GetFiles(rec.TargetDir, "RTXMFG-*.log"));
                 if (extra.Count > 0)
                 {
                     _backup.NewBackup(gameRoot, extra); // moved to a backup, recoverable
                     note += " Settings/log files were moved to a backup.";
                 }
+                // the mod file is already gone (and a Bink original put back), so a locked XeSS file
+                // must not fail the uninstall and leave a record that can never be cleared
+                try { note += RemoveXess(rec); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                { note += " Intel's XeSS files couldn't all be removed (" + ex.Message + "), so the " + XessStore.GameFolderName + " folder was left."; }
                 _state.Remove(gameRoot);
                 return InstallResult.Good(note);
             });
@@ -238,6 +374,8 @@ namespace MFGUnlockerGUI.Core
                     && File.Exists(Path.Combine(rec.TargetDir, rec.BinkHookedName)))
                     note += " The game's original Bink file is still renamed to " + rec.BinkHookedName
                         + "; the tool has left it in place. If the game misbehaves, use the launcher's repair.";
+                if (!string.IsNullOrEmpty(rec.XessVersion) && !string.IsNullOrEmpty(rec.TargetDir) && Directory.Exists(XessDir(rec.TargetDir)))
+                    note += " The " + XessStore.GameFolderName + " folder (Intel's XeSS files) was left in place.";
                 _state.Remove(gameRoot);
                 return InstallResult.Good(note);
             });
@@ -324,8 +462,17 @@ namespace MFGUnlockerGUI.Core
                 GameRoot = gameRoot, ExePath = exePath, TargetDir = targetDir, InstalledName = name,
                 Version = version, Sha256 = hash, InstalledUtc = DateTime.UtcNow, BinkHookedName = hookedName,
                 FailedNames = old != null && old.FailedNames != null ? old.FailedNames : new List<string>(),
-                WorkingName = old != null ? old.WorkingName : null
+                WorkingName = old != null ? old.WorkingName : null,
+                // the XeSS folder belongs to the old install folder: only carry it over to the same folder
+                XessVersion = old != null && SameDir(old.TargetDir, targetDir) ? old.XessVersion : null
             };
+        }
+
+        private static bool SameDir(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
+            try { return string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
         }
 
         /// <summary>Copies the template to a temp name inside dir and verifies it. Caller moves or deletes it.</summary>

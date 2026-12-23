@@ -32,19 +32,22 @@ It comes with no warranty and no promise of support (see [LICENSE](LICENSE)).
 - **Downloads MFG Unlocker from dashdogy's official GitHub releases**, only after you agree. It checks the download against dashdogy's published SHA-256 checksums.
 - **Troubleshooting:** if the mod's menu doesn't appear, it checks whether Windows blocked it, then offers the next filename to try. It also has the advice from dashdogy's troubleshooting guide.
 - **Upgrade and uninstall**, plus a game list so you can upgrade each game when a new version comes out.
+- **XeMFG for AMD and Intel cards (experimental):** sets up dashdogy's "XeMFG standalone" route, where MFG Unlocker runs Intel's XeSS frame generation. It downloads the two files it needs from [Intel's official XeSS release](https://github.com/intel/xess/releases/tag/v3.0.2), only after you agree, and checks their fingerprints. RTX owners can add it too, as an option.
 
 ## What it never does
 
 - It never overwrites or deletes a file it didn't put there. Old mod files are moved to a backup folder (it keeps the 3 most recent per game).
 - It never asks for administrator rights. If a game folder is locked, it tells you, and you decide whether to run it as administrator.
 - It never turns off or works around Windows security (Smart App Control, SmartScreen, Defender).
-- It never sends anything anywhere. It only downloads from dashdogy's GitHub pages.
-- **It doesn't include MFG Unlocker.** The mod is always downloaded from dashdogy's own releases.
+- It never sends anything anywhere. It only downloads from dashdogy's GitHub pages and, for XeMFG, Intel's XeSS release page.
+- **It doesn't include MFG Unlocker or Intel's files.** The mod is always downloaded from dashdogy's own releases, and Intel's XeSS files from Intel's.
+- It never changes the mod's settings for you. You turn XeMFG on yourself, in the mod's menu.
 
 ## Requirements
 
 - Windows 10 or 11, 64-bit. Nothing else to install: it uses the .NET Framework 4.8 that comes with Windows.
-- An NVIDIA RTX 20, 30, 40 or 50 series card, and a game with DLSS Frame Generation. AMD and Intel cards need the OptiScaler/XeMFG route, which this tool doesn't do yet (see dashdogy's [OptiScaler guide](https://github.com/dashdogy/MFG-Unlocker/blob/main/docs/optiscaler.md)).
+- **NVIDIA RTX 20, 30, 40 or 50 series:** a game with DLSS Frame Generation.
+- **AMD Radeon RX or Intel Arc (XeMFG, experimental):** a DirectX 12 or Vulkan game with DLSS Frame Generation, or with DLSS, XeSS or FSR 3.1 upscaling. Other cards, including graphics built into the processor, aren't supported yet. The OptiScaler route isn't set up by this tool yet (see dashdogy's [OptiScaler guide](https://github.com/dashdogy/MFG-Unlocker/blob/main/docs/optiscaler.md)).
 
 ## How to use it
 
@@ -58,6 +61,16 @@ It comes with no warranty and no promise of support (see [LICENSE](LICENSE)).
 off, tick **Game FG option: Unlock** in the mod's menu, then turn frame generation on
 in the game's settings.
 
+**XeMFG (AMD, Intel, or RTX with the XeMFG tick):** after installing, press
+Backspace in the game, tick **XeMFG standalone**, choose 2x to 6x (or Dynamic) and
+restart the game. If the game has DLSS Frame Generation, turn it on in the game. Otherwise
+turn on DLSS, XeSS or FSR 3.1 upscaling and turn off the game's own FSR or XeSS frame
+generation. See dashdogy's [XeMFG page](https://github.com/dashdogy/MFG-Unlocker/blob/main/docs/xemfg.md).
+
+> **XeMFG on AMD and Intel cards is untested with this tool.** It was built from
+> dashdogy's instructions and tested only on an RTX 3090. If you try it on an AMD or
+> Intel card, a report (working or not) in this project's Issues is very welcome.
+
 **Windows may warn you** the first time you run a downloaded copy, because the
 program isn't code-signed. If you choose to run it anyway, that's your decision.
 This project will never ask you to turn Windows security off.
@@ -68,7 +81,7 @@ Settings and backups are kept in `%LOCALAPPDATA%\MFGUnlockerGUI\`.
 
 Plans, not promises, and no dates:
 
-- **AMD and Intel cards:** the OptiScaler / XeMFG route, with automatic graphics card detection.
+- **OptiScaler:** installing MFG Unlocker as an OptiScaler plugin (dashdogy's other route for AMD and Intel cards, and for XeMFG in more games).
 - **More games tested**, with results shared back to dashdogy's compatibility list.
 
 ## Building it yourself
@@ -85,3 +98,7 @@ dotnet test tests/MFGUnlockerGUI.Tests
 MIT. See [LICENSE](LICENSE). This project includes a copy of dashdogy's game
 compatibility list, which is under its own MIT licence. See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Intel's XeSS files are not part of this project. Each user downloads them from Intel,
+under the [Intel Simplified Software License](https://github.com/intel/xess/blob/main/LICENSE.txt),
+and the tool keeps Intel's licence file beside them.

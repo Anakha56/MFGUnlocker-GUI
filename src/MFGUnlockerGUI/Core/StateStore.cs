@@ -21,6 +21,8 @@ namespace MFGUnlockerGUI.Core
         /// <summary>Nullable, e.g. "binkw64Hooked.dll".</summary>
         [DataMember] public string BinkHookedName { get; set; }
         [DataMember] public string WorkingName { get; set; }
+        /// <summary>Intel XeSS version whose files this tool put in RTXMFG-XeSS; null when it never did.</summary>
+        [DataMember] public string XessVersion { get; set; }
 
         public GameRecord() { FailedNames = new List<string>(); }
     }

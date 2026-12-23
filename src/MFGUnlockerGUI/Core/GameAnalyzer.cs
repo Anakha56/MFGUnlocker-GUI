@@ -16,6 +16,16 @@ namespace MFGUnlockerGUI.Core
         public Engine Engine { get; set; }
         public IReadOnlyList<AntiCheatFinding> AntiCheat { get; set; }
         public IReadOnlyList<string> FrameGenFiles { get; set; }
+        /// <summary>Upscaler files XeMFG can use (DLSS, XeSS, FSR 3.1+).</summary>
+        public IReadOnlyList<string> UpscalerFiles { get; set; }
+        /// <summary>This tool's XeSS files are in RTXMFG-XeSS and unchanged.</summary>
+        public bool XessInPlace { get; set; }
+        /// <summary>This tool recorded XeSS files for this game, whether or not they are all still there.</summary>
+        public bool XessRecorded { get; set; }
+        /// <summary>An RTXMFG-XeSS folder is here that this tool didn't make.</summary>
+        public bool XessForeign { get; set; }
+        /// <summary>The mod's settings file beside the game has "XeMFG standalone" switched on.</summary>
+        public bool XeMfgOnInSettings { get; set; }
         public CompatEntry Compat { get; set; }
         /// <summary>False means Compat (if any) is only a loose "contains" match and must be shown as a possible match.</summary>
         public bool CompatExact { get; set; }
@@ -48,6 +58,7 @@ namespace MFGUnlockerGUI.Core
                 Exes = new List<ExeCandidate>(),
                 AntiCheat = new List<AntiCheatFinding>(),
                 FrameGenFiles = new List<string>(),
+                UpscalerFiles = new List<string>(),
                 Leftovers = new List<string>(),
                 Status = InstallStatus.NotInstalled
             };
@@ -78,6 +89,7 @@ namespace MFGUnlockerGUI.Core
 
             a.Engine = EngineDetector.Detect(gameRoot);
             a.FrameGenFiles = FrameGenDetector.Find(gameRoot);
+            a.UpscalerFiles = FrameGenDetector.FindUpscalers(gameRoot);
 
             var hints = NameHints(gameRoot, chosen);
             a.AntiCheat = AntiCheatDetector.Scan(gameRoot, hints, _table.AntiCheatGames);
@@ -91,6 +103,10 @@ namespace MFGUnlockerGUI.Core
                 a.Status = _installer.Status(gameRoot, a.TargetDir, out file);
                 a.InstalledFile = file;
                 a.Leftovers = _installer.FindLeftovers(a.TargetDir);
+                a.XessForeign = _installer.XessFolderIsForeign(gameRoot, a.TargetDir);
+                a.XessRecorded = record != null && !string.IsNullOrEmpty(record.XessVersion);
+                a.XessInPlace = a.XessRecorded && _installer.CheckXess(record) == null;
+                a.XeMfgOnInSettings = Installer.XeMfgOnInSettings(a.TargetDir);
                 a.Advice = FilenameAdvisor.Advise(a.TargetDir, a.Engine, a.CompatExact ? a.Compat : null,
                     record != null ? record.FailedNames : null, record != null ? record.WorkingName : null);
             }

@@ -18,13 +18,14 @@ namespace MFGUnlockerGUI.UI
         private readonly AppPaths _paths;
         private readonly BackupManager _backup;
         private readonly string _gpu, _driver, _modVersion;
-        private readonly bool _showChoppy, _showUnlockHint;
+        private readonly bool _showChoppy, _showUnlockHint, _showXe;
 
         private readonly RadioButton _menu = new RadioButton { Text = "The menu didn't appear when I pressed Backspace", Checked = true };
         private readonly RadioButton _crash = new RadioButton { Text = "The game crashes or shows a black screen" };
         private readonly RadioButton _freeze = new RadioButton { Text = "The picture froze" };
         private readonly RadioButton _choppy = new RadioButton { Text = "It works but feels choppy (RTX 30)" };
         private readonly RadioButton _fgMissing = new RadioButton { Text = "The game's own frame generation option is missing" };
+        private readonly RadioButton _xe = new RadioButton { Text = "XeMFG doesn't start (Intel's XeSS frame generation)" };
         private readonly RadioButton _report = new RadioButton { Text = "None of these: help me report it" };
         private readonly Button _go = Ui.Btn("Check", DialogResult.None, 90);
         private readonly Label _result = new Label { AutoSize = true, MaximumSize = new Size(528, 0), Margin = new Padding(0, 8, 0, 8) };
@@ -39,9 +40,9 @@ namespace MFGUnlockerGUI.UI
         public bool Renamed { get; private set; }
 
         public TroubleshootForm(Func<GameRecord> getRecord, GameAnalysis analysis, Installer installer, Troubleshooter ts,
-            AppPaths paths, BackupManager backup, string gpu, string driver, string modVersion, bool showChoppy = false, bool showUnlockHint = false)
+            AppPaths paths, BackupManager backup, string gpu, string driver, string modVersion, bool showChoppy = false, bool showUnlockHint = false, bool showXe = false)
         {
-            _showChoppy = showChoppy; _showUnlockHint = showUnlockHint;
+            _showChoppy = showChoppy; _showUnlockHint = showUnlockHint; _showXe = showXe;
             _getRecord = getRecord; _analysis = analysis; _installer = installer; _ts = ts;
             _paths = paths; _backup = backup; _gpu = gpu; _driver = driver; _modVersion = modVersion;
 
@@ -56,12 +57,13 @@ namespace MFGUnlockerGUI.UI
 
             var head = new Label { Text = "What happened?", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 0, 0, 6) };
             var radios = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(8, 0, 0, 0) };
-            foreach (var r in new[] { _menu, _crash, _freeze, _choppy, _fgMissing, _report })
+            foreach (var r in new[] { _menu, _crash, _freeze, _choppy, _fgMissing, _xe, _report })
             {
                 r.AutoSize = true;
                 radios.Controls.Add(r);
             }
             _choppy.Visible = _showChoppy;
+            _xe.Visible = _showXe;
             _go.Click += async (s, e) => await Safe(OnGo);
             _go.Margin = new Padding(8, 8, 0, 0);
 
@@ -149,6 +151,14 @@ namespace MFGUnlockerGUI.UI
             else if (_crash.Checked)
             {
                 var next = NextName();
+                if (Installer.XeMfgOnInSettings(rec.TargetDir))
+                {
+                    // XeMFG first: renaming the file won't help, and the setting survives a plain uninstall
+                    Say(Troubleshooter.XeMfgCrashAdvice);
+                    AddAction("Uninstall...", () => { UninstallRequested = true; DialogResult = DialogResult.OK; return Task.FromResult(0); });
+                    _go.Enabled = true;
+                    return;
+                }
                 Say("Some games crash when a file name is picked up too early. " + (next != null ? "You can try the next file name (" + next + "), or remove the mod." : "You can remove the mod again."));
                 if (next != null) AddAction("Try " + next, () => Rename(next));
                 AddAction("Uninstall...", () => { UninstallRequested = true; DialogResult = DialogResult.OK; return Task.FromResult(0); });
@@ -166,6 +176,23 @@ namespace MFGUnlockerGUI.UI
             {
                 Say(Troubleshooter.FgOptionMissingAdvice);
             }
+            else if (_xe.Checked)
+            {
+                if (string.IsNullOrEmpty(rec.XessVersion))
+                    Say("This tool hasn't added Intel's XeSS files to this game, and XeMFG needs them. Close this window and use \"Add XeMFG files\" in the main window. "
+                        + "(If you put an RTXMFG-XeSS folder there yourself, check it holds libxess_fg.dll and libxell.dll from Intel's XeSS SDK 3.0.2.)");
+                else
+                {
+                    var problem = await Task.Run(() => _installer.CheckXess(rec));
+                    if (problem != null)
+                    {
+                        Say(problem + "\r\n\r\n" + Troubleshooter.XeMfgAdvice);
+                        AddAction("Put Intel's files back", RepairXess);
+                    }
+                    else Say("Intel's XeSS files are in place and unchanged.\r\n\r\n" + Troubleshooter.XeMfgAdvice);
+                }
+                AddLink("dashdogy's XeMFG page (opens in your browser)", XessStore.XeMfgDocsUrl);
+            }
             else
             {
                 await ReportAsync();
@@ -181,6 +208,13 @@ namespace MFGUnlockerGUI.UI
             Say(res.Ok ? "Renamed to " + next + ". Start the game and press Backspace again, then come back and tell me if it worked."
                          + (_showUnlockHint ? "\r\n\r\n" + SystemInfo.Rtx30UnlockHint : "")
                        : res.Message);
+        }
+
+        private async Task RepairXess()
+        {
+            var res = await Task.Run(() => _installer.InstallXess(_analysis.GameRoot));
+            Changed = Changed || res.Ok;
+            Say(res.Message);
         }
 
         private async Task ApplyFlip()

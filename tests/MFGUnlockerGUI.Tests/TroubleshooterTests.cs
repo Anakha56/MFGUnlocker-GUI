@@ -83,9 +83,9 @@ namespace MFGUnlockerGUI.Tests
 
         [Theory]
         [InlineData("NVIDIA GeForce GTX 1080")]
-        [InlineData("AMD Radeon RX 7900 XTX")]
-        [InlineData("Intel(R) Arc(TM) A770")]
-        [InlineData("NVIDIA RTX A4000")]
+        [InlineData("AMD Radeon(TM) Graphics")]
+        [InlineData("Intel(R) UHD Graphics 630")]
+        [InlineData("NVIDIA RTX A4000")]   // AMD Radeon RX and Intel Arc are XeMFG-only now: see XemfgTests
         public void Classify_Others_Unsupported(string name)
         {
             Assert.Equal(GpuClass.Unsupported, SystemInfo.Classify(new[] { name }));

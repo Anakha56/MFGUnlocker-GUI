@@ -14,6 +14,11 @@ namespace MFGUnlockerGUI.Core
         public const string FrozenPictureAdvice = "If the picture froze, try Preset B in the mod's menu (press Backspace in the game). This was reported in issue #6 on the MFG Unlocker GitHub page. On an RTX 30 card, restart the game after changing presets. It is a workaround other players reported, not a fix that works for every game.";
         public const string FgOptionMissingAdvice = "If the game's own frame generation option is missing, the game may not expose DLSS Frame Generation on this setup. Check the game is on DirectX 12, that DLSS Super Resolution is turned on, and that the NVIDIA driver is current. Not every game is supported; see the compatibility list.";
         public const string SacBlockedAdvice = "Windows Smart App Control blocked the MFG Unlocker file. This tool does not change Smart App Control or work around it. Whether to run games with Smart App Control off is your own decision. You can report the game as not working instead.";
+        public const string XeMfgAdvice = "Open the mod's menu (Backspace): its status line says which inputs XeMFG is using and what it is waiting for. Check that \"XeMFG standalone\" is ticked and the game was restarted after ticking it. "
+            + "XeMFG needs DLSS Frame Generation, or DLSS, XeSS or FSR 3.1 upscaling, turned on in the game, and the game's own FSR or XeSS frame generation turned off. "
+            + "Games with only FSR 2 or FSR 3.0 can't be read, and games with display-resolution motion vectors aren't supported yet. In Vulkan games only DLSS inputs are used. XeMFG standalone is experimental.";
+        public const string XeMfgCrashAdvice = "XeMFG standalone is switched on in the mod's settings, and it is experimental: in some games (for example ones that ship their own Intel XeSS frame generation) it can crash the game. "
+            + "If the game won't stay open long enough to untick it in the menu, uninstall with \"Also move the mod's settings file to a backup\" ticked. That switches XeMFG off and the game starts normally again; then reinstall without XeMFG if you want.";
         public const string ReportUrl = "https://github.com/dashdogy/MFG-Unlocker/issues";
         public const string CompatReportUrl = "https://github.com/dashdogy/MFG-Unlocker/issues/new?template=game-compatibility.yml";
 
@@ -162,6 +167,7 @@ namespace MFGUnlockerGUI.Core
             sb.AppendLine("Installed (UTC): " + r.InstalledUtc.ToString("yyyy-MM-dd HH:mm"));
             if (r.FailedNames != null && r.FailedNames.Count > 0) sb.AppendLine("Names that did not work: " + string.Join(", ", r.FailedNames));
             if (!string.IsNullOrEmpty(r.BinkHookedName)) sb.AppendLine("Bink route: yes (" + r.BinkHookedName + ")");
+            if (!string.IsNullOrEmpty(r.XessVersion)) sb.AppendLine("XeMFG: Intel XeSS " + r.XessVersion + " files added by this tool");
             sb.AppendLine("Report page: " + ReportUrl);
             File.WriteAllText(Path.Combine(folder, "summary.txt"), sb.ToString(), new UTF8Encoding(false));
             return folder;

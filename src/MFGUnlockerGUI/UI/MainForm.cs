@@ -19,6 +19,7 @@ namespace MFGUnlockerGUI.UI
         private BackupManager _backup;
         private GitHubClient _gh;
         private TemplateStore _templates;
+        private XessStore _xess;
         private Installer _installer;
         private Troubleshooter _troubleshooter;
         private GameAnalyzer _analyzer;
@@ -30,6 +31,8 @@ namespace MFGUnlockerGUI.UI
         private string _gpuName = "";
         private bool _hasRtx30;
         private bool _hasRtx20or30;
+        /// <summary>AMD Radeon RX or Intel Arc: XeMFG is the only route.</summary>
+        private bool _xeOnly { get { return _gpuKnown && SystemInfo.IsXeMfgOnly(_gpuClass); } }
         private bool? _sac;
         private string _driver = "";
         private string _updateStatus = "";
@@ -60,7 +63,9 @@ namespace MFGUnlockerGUI.UI
         private readonly CheckBox _bink = new CheckBox { Text = "Use Bink route", AutoSize = true, Visible = false };
         private readonly Label _message = new Label();
         private readonly LinkLabel _link = new LinkLabel { AutoSize = true, Visible = false };
+        private readonly CheckBox _xemfg = new CheckBox { Text = "Also set up XeMFG (Intel's XeSS files)", AutoSize = true, Visible = false };
         private readonly Button _install = new Button { Text = "Install", AutoSize = true };
+        private readonly Button _addXe = new Button { Text = "Add XeMFG files", AutoSize = true, Visible = false };
         private readonly Button _worked = new Button { Text = "It worked", AutoSize = true };
         private readonly Button _didnt = new Button { Text = "It didn't work...", AutoSize = true };
         private readonly Button _upgrade = new Button { Text = "Upgrade", AutoSize = true };
@@ -153,7 +158,8 @@ namespace MFGUnlockerGUI.UI
             root.Controls.Add(msg, 0, 5);
 
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            buttons.Controls.AddRange(new Control[] { _install, _worked, _didnt, _upgrade, _uninstall, _forget, _backups, _settings });
+            _xemfg.Margin = new Padding(3, 7, 8, 3);
+            buttons.Controls.AddRange(new Control[] { _xemfg, _install, _addXe, _worked, _didnt, _upgrade, _uninstall, _forget, _backups, _settings });
             root.Controls.Add(buttons, 0, 6);
             Controls.Add(root);
 
@@ -164,6 +170,7 @@ namespace MFGUnlockerGUI.UI
             _names.DrawItem += DrawName;
             _names.SelectionChangeCommitted += (s, e) => NameChosen();
             _install.Click += async (s, e) => await SafeAsync(InstallAsync);
+            _addXe.Click += async (s, e) => await SafeAsync(AddXeAsync);
             _worked.Click += async (s, e) => await SafeAsync(WorkedAsync);
             _didnt.Click += async (s, e) => await SafeAsync(DidntAsync);
             _upgrade.Click += async (s, e) => await SafeAsync(UpgradeAsync);
@@ -207,7 +214,8 @@ namespace MFGUnlockerGUI.UI
             _backup = new BackupManager(_paths, _state.Settings);
             _gh = new GitHubClient();
             _templates = new TemplateStore(_paths, _gh);
-            _installer = new Installer(_state, _backup, _templates);
+            _xess = new XessStore(_paths, _gh);
+            _installer = new Installer(_state, _backup, _templates, null, _xess);
             _troubleshooter = new Troubleshooter();
             _table = await Task.Run(() => LoadCachedTable());
             _analyzer = new GameAnalyzer(_table, _state, _installer, _templates);
@@ -232,8 +240,8 @@ namespace MFGUnlockerGUI.UI
             _gpuName = info.Names.Count > 0 ? string.Join(", ", info.Names) : "unknown";
             _sac = info.Sac;
             _driver = info.Driver ?? "";
-            _gpuText = _gpuName + " (" + (_gpuClass == GpuClass.NvidiaRtx50 ? "RTX 50 series"
-                : _gpuClass == GpuClass.NvidiaRtx20to40 ? "RTX 20 to 40 series" : "not supported yet") + ")";
+            _gpuText = _gpuName + " (" + SystemInfo.Describe(_gpuClass) + ")";
+            _xemfg.Checked = _xeOnly;
             ShowTemplateStatus();
             UpdateButtons();
 
@@ -519,7 +527,20 @@ namespace MFGUnlockerGUI.UI
                 else foreach (var f in a.AntiCheat) AddFinding(BAD, "Anti-cheat found: " + f.Name, f.Evidence);
 
                 if (a.FrameGenFiles.Count > 0) AddFinding(OK, "DLSS Frame Generation files found", a.FrameGenFiles[0]);
-                else AddFinding(WARN, "DLSS Frame Generation files not found in this game", "");
+                else if (!_xeOnly) AddFinding(WARN, "DLSS Frame Generation files not found in this game", "");
+
+                if (_xeOnly || a.XessRecorded || a.XessForeign)
+                {
+                    if (a.UpscalerFiles.Count > 0) AddFinding(OK, "Upscaler files XeMFG can use found (DLSS, XeSS or FSR 3.1)", a.UpscalerFiles[0]);
+                    else AddFinding(WARN, "XeMFG needs DLSS, XeSS or FSR 3.1 upscaling; none was found in the game folder, so it may not start", "");
+                }
+                var xeWhere = a.TargetDir != null ? Rel(Installer.XessDir(a.TargetDir)) : "";
+                if (a.XessInPlace) AddFinding(OK, "XeMFG: Intel's XeSS files are in place", xeWhere);
+                else if (a.XessRecorded) AddFinding(WARN, "XeMFG: Intel's XeSS files are missing or changed. \"Add XeMFG files\" puts missing ones back.", xeWhere);
+                else if (a.XessForeign) AddFinding(WARN, "An RTXMFG-XeSS folder is already here (not added by this tool); it is left as it is", xeWhere);
+                if (a.XeMfgOnInSettings)
+                    AddFinding(WARN, "The mod's settings file has \"XeMFG standalone\" switched on" + (a.Status == InstallStatus.Installed ? "" : ", so installing will switch it on again")
+                        + ". XeMFG is experimental and can crash some games.", a.TargetDir != null ? Rel(Path.Combine(a.TargetDir, Installer.SettingsFileName)) : "");
 
                 switch (a.Status)
                 {
@@ -583,6 +604,7 @@ namespace MFGUnlockerGUI.UI
                 }
                 else _bink.Visible = false;
                 _bink.Checked = false;
+                _xemfg.Checked = _xeOnly;   // the RTX opt-in never carries over to another game
                 FitFindingColumns();
             }
             finally { _updatingUi = false; }
@@ -653,6 +675,13 @@ namespace MFGUnlockerGUI.UI
             _install.Enabled = canPlace;
             _install.Text = a != null && a.Status == InstallStatus.RecordButFileMissing ? "Reinstall" : "Install";
             bool live = !_folderGone;
+            // XeMFG: a choice on RTX cards, always on (and not changeable) for AMD Radeon RX / Intel Arc
+            _xemfg.Visible = canPlace && !a.XessForeign && !a.XessInPlace;
+            _xemfg.Enabled = !_xeOnly;
+            if (_xeOnly) _xemfg.Checked = true;
+            _xemfg.Text = _xeOnly ? "XeMFG (Intel's XeSS files, needed for your card)" : "Also set up XeMFG (Intel's XeSS files)";
+            _addXe.Visible = _addXe.Enabled = live && recorded && supported && a.Status == InstallStatus.Installed
+                && !a.XessInPlace && !a.XessForeign;
             _worked.Enabled = live && recorded && a.Status == InstallStatus.Installed;
             _didnt.Enabled = live && recorded;
             _upgrade.Enabled = live && recorded && a.Status == InstallStatus.Installed;   // also the path for "a newer version is ready"
@@ -670,7 +699,7 @@ namespace MFGUnlockerGUI.UI
                 if (_folderGone) { _message.Text = GoneText(); _link.Visible = false; }
                 else if (!supported)
                 {
-                    _message.Text = "Your graphics card needs the OptiScaler/XeMFG route, which this version doesn't support yet.";
+                    _message.Text = "Your graphics card isn't supported yet. This version handles GeForce RTX 20 to 50 cards, and AMD Radeon RX and Intel Arc cards through XeMFG. Other cards may work through OptiScaler, which this version doesn't set up yet.";
                     ShowLink("Read about the OptiScaler route (opens in your browser)", OptiScalerUrl);
                 }
                 else if (!a.CanInstall && a.BlockReason != null && a.Status == InstallStatus.NotInstalled)
@@ -705,14 +734,88 @@ namespace MFGUnlockerGUI.UI
             string bink = _bink.Visible && _bink.Checked
                 ? a.Advice.Options.Where(x => x.Allowed && ProxyNames.BinkNames.Contains(x.Name, StringComparer.OrdinalIgnoreCase)).Select(x => x.Name).FirstOrDefault()
                 : null;
+
+            // XeMFG: get Intel's files first (only with the user's yes), before the mod is placed
+            bool foreignXe = a.XessForeign;
+            bool wantXe = (_xeOnly || (_xemfg.Visible && _xemfg.Checked)) && !foreignXe;
+            if (wantXe && !await EnsureXessAsync())
+            {
+                if (_xeOnly) { _message.Text = "Nothing was installed. Your card needs XeMFG, and XeMFG needs Intel's XeSS files."; return; }
+                _message.Text = "Nothing was installed. Untick \"Also set up XeMFG\" to install without it.";
+                return;
+            }
+
             var res = await BgAsync("Installing...", () => bink != null
                 ? _installer.InstallBink(root, exe, dir, bink)
                 : _installer.Install(root, exe, dir, name));
+            InstallResult xe = null;
+            if (res.Ok && wantXe) xe = await BgAsync("Adding Intel's XeSS files...", () => _installer.InstallXess(root));
             await AnalyzeAsync(root, exe);
-            _message.Text = res.Ok
-                ? res.Message + "\r\nStart the game and press Backspace. The menu should open by itself the first time. Then come back and tell me if it worked."
-                    + (_hasRtx20or30 ? "\r\n" + SystemInfo.Rtx30UnlockHint : "")
-                : res.Message;
+            if (!res.Ok) { _message.Text = res.Message; return; }
+
+            if (xe != null && !xe.Ok)
+            {
+                // the mod is in place but XeMFG isn't: say so plainly instead of "start the game"
+                _message.Text = res.Message + "\r\nBut XeMFG was not set up: " + xe.Message
+                    + "\r\n" + (_xeOnly ? "Your card needs XeMFG, so the mod won't do anything yet. " : "")
+                    + "Fix the problem and click \"Add XeMFG files\", or uninstall the mod again.";
+                return;
+            }
+            bool xeReady = foreignXe || (xe != null && xe.Ok);
+            var text = res.Message + (xe != null ? " " + xe.Message : "")
+                + (foreignXe && (_xeOnly || _xemfg.Checked) ? " Your existing RTXMFG-XeSS folder was left as it is." : "");
+            if (xeReady) text += "\r\n" + XeSteps();
+            else text += "\r\nStart the game and press Backspace. The menu should open by itself the first time. Then come back and tell me if it worked.";
+            if (_hasRtx20or30) text += "\r\n" + SystemInfo.Rtx30UnlockHint;
+            _message.Text = text;
+            if (xeReady) ShowLink("dashdogy's XeMFG page (opens in your browser)", XessStore.XeMfgDocsUrl);
+        }
+
+        private string XeSteps()
+        {
+            return XessStore.XeMfgSteps
+                + (_gpuClass == GpuClass.AmdRadeonRx ? " " + XessStore.AmdHint : _gpuClass == GpuClass.IntelArc ? " " + XessStore.ArcHint : "")
+                + (_xeOnly ? " XeMFG is experimental and hasn't been tested with this tool on your kind of card; reports are welcome." : "")
+                + " Then come back and tell me if it worked.";
+        }
+
+        /// <summary>True when Intel's checked files are ready, downloading them only after the user says yes.</summary>
+        private async Task<bool> EnsureXessAsync()
+        {
+            SetBusy("Checking Intel's XeSS files...");   // buttons off straight away, so Install can't be clicked twice
+            bool ready;
+            try { ready = await Task.Run(() => _xess.IsReady()); }
+            finally { EndBusy(); UpdateButtons(); }
+            if (ready) return true;
+            var mb = (_xess.Package.ZipBytes + 999999) / 1000000;
+            var ask = "XeMFG needs two files from Intel's XeSS kit (version " + _xess.Package.Version + "). They aren't part of MFG Unlocker or this tool.\r\n\r\n"
+                + "Download Intel's kit from Intel's GitHub page now (about " + mb + " MB)? The tool checks its fingerprint and keeps only the files XeMFG needs, with Intel's licence:\r\n"
+                + XessStore.LicenceUrl;
+            if (MessageBox.Show(this, ask, "Intel's XeSS files", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
+            SetBusy("Downloading Intel's XeSS files (about " + mb + " MB)...");
+            try { await _xess.DownloadAsync(); }
+            catch (Exception ex)
+            {
+                EndBusy();
+                Program.LogError(ex);
+                MessageBox.Show(this, "Couldn't get Intel's XeSS files: " + ex.Message, "Intel's XeSS files", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UpdateButtons();
+                return false;
+            }
+            EndBusy();
+            return true;
+        }
+
+        private async Task AddXeAsync()
+        {
+            var a = _a;
+            if (a == null) return;
+            string root = a.GameRoot, exe = a.ChosenExe != null ? a.ChosenExe.Path : null;
+            if (!await EnsureXessAsync()) { _message.Text = "Nothing was changed."; return; }
+            var res = await BgAsync("Adding Intel's XeSS files...", () => _installer.InstallXess(root));
+            await AnalyzeAsync(root, exe);
+            _message.Text = res.Ok ? res.Message + "\r\n" + XeSteps() : res.Message;
+            if (res.Ok) ShowLink("dashdogy's XeMFG page (opens in your browser)", XessStore.XeMfgDocsUrl);
         }
 
         private async Task AdoptAsync()
@@ -743,7 +846,8 @@ namespace MFGUnlockerGUI.UI
             if (a == null) return;
             bool uninstall, changed, renamed;
             using (var f = new TroubleshootForm(() => _state.Get(a.GameRoot), a, _installer, _troubleshooter, _paths, _backup,
-                _gpuName, _driver, _templates.Current != null ? _templates.Current.Tag : "", _hasRtx30, _hasRtx20or30))
+                _gpuName, _driver, _templates.Current != null ? _templates.Current.Tag : "", _hasRtx30, _hasRtx20or30,
+                _xeOnly || a.XessRecorded || a.XessForeign))
             {
                 f.ShowDialog(this);
                 uninstall = f.UninstallRequested; changed = f.Changed; renamed = f.Renamed;
@@ -774,8 +878,12 @@ namespace MFGUnlockerGUI.UI
                 d.FormBorderStyle = FormBorderStyle.FixedDialog; d.MaximizeBox = false; d.MinimizeBox = false;
                 Ui.Dpi(d); d.Font = Font;
                 d.AutoSize = true; d.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-                var l = new Label { Text = "This removes the MFG Unlocker file this tool installed. Nothing else in the game folder is touched.", AutoSize = true, MaximumSize = new Size(428, 0), Margin = new Padding(0, 0, 0, 8) };
-                var s = new CheckBox { Text = "Also move the mod's settings file to a backup", AutoSize = true };
+                var l = new Label { Text = "This removes the MFG Unlocker file this tool installed, and Intel's XeSS files if this tool added them. Nothing else in the game folder is touched.", AutoSize = true, MaximumSize = new Size(428, 0), Margin = new Padding(0, 0, 0, 8) };
+                // XeMFG's on/off lives in the mod's settings file, which otherwise survives and switches it on again after a reinstall
+                bool xeOn = _a != null && _a.XeMfgOnInSettings;
+                var s = new CheckBox { Text = "Also move the mod's settings file to a backup", AutoSize = true, Checked = xeOn };
+                if (xeOn) s.Text += " (recommended: it has XeMFG switched on, which would come back after a reinstall)";
+                s.MaximumSize = new Size(428, 0);
                 var g = new CheckBox { Text = "Also move the mod's log files to a backup", AutoSize = true };
                 var ok = Ui.Btn("Uninstall", DialogResult.OK);
                 var no = Ui.Btn("Cancel", DialogResult.Cancel);

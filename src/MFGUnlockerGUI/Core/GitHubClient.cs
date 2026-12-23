@@ -41,7 +41,7 @@ namespace MFGUnlockerGUI.Core
         [DataMember(Name = "assets")] public List<GhAsset> Assets { get; set; }
     }
 
-    /// <summary>Read-only GETs against the MFG Unlocker GitHub project. Nothing else is ever contacted.</summary>
+    /// <summary>Read-only GETs against the MFG Unlocker GitHub project, plus Intel's XeSS release downloads. Nothing else is ever contacted.</summary>
     public class GitHubClient
     {
         public const string ReleasesUrl = "https://api.github.com/repos/dashdogy/MFG-Unlocker/releases";
@@ -52,7 +52,8 @@ namespace MFGUnlockerGUI.Core
         {
             new KeyValuePair<string, string>("api.github.com", "/repos/dashdogy/MFG-Unlocker/"),
             new KeyValuePair<string, string>("github.com", "/dashdogy/MFG-Unlocker/releases/download/"),
-            new KeyValuePair<string, string>("raw.githubusercontent.com", "/dashdogy/MFG-Unlocker/main/docs/compatibility.md")
+            new KeyValuePair<string, string>("raw.githubusercontent.com", "/dashdogy/MFG-Unlocker/main/docs/compatibility.md"),
+            new KeyValuePair<string, string>("github.com", "/intel/xess/releases/download/")
         };
         private readonly HttpClient _http;
 
@@ -64,6 +65,7 @@ namespace MFGUnlockerGUI.Core
         public GitHubClient(HttpMessageHandler h = null)
         {
             _http = h == null ? new HttpClient() : new HttpClient(h);
+            _http.Timeout = TimeSpan.FromMinutes(10);   // Intel's XeSS kit is about 77 MB
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("MFGUnlockerGUI");
             _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json, */*");
         }
@@ -110,13 +112,19 @@ namespace MFGUnlockerGUI.Core
             return latest;
         }
 
-        public async Task<byte[]> DownloadAsync(string url)
+        /// <summary>True only for https addresses on the allowlist above.</summary>
+        public static bool IsAllowed(string url)
         {
             Uri u;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out u) || u.Scheme != Uri.UriSchemeHttps
-                || !AllowedPrefixes.Any(a => string.Equals(u.Host, a.Key, StringComparison.OrdinalIgnoreCase)
-                    && u.AbsolutePath.StartsWith(a.Value, StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException("Refusing to contact " + url);
+            return Uri.TryCreate(url, UriKind.Absolute, out u) && u.Scheme == Uri.UriSchemeHttps
+                && AllowedPrefixes.Any(a => string.Equals(u.Host, a.Key, StringComparison.OrdinalIgnoreCase)
+                    && u.AbsolutePath.StartsWith(a.Value, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public async Task<byte[]> DownloadAsync(string url)
+        {
+            if (!IsAllowed(url)) throw new ArgumentException("Refusing to contact " + url);
+            var u = new Uri(url);
             using (var resp = await _http.GetAsync(u).ConfigureAwait(false))
             {
                 resp.EnsureSuccessStatusCode();

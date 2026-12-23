@@ -8,12 +8,15 @@ using Microsoft.Win32;
 
 namespace MFGUnlockerGUI.Core
 {
-    public enum GpuClass { NvidiaRtx20to40, NvidiaRtx50, Unsupported }
+    /// <summary>AmdRadeonRx and IntelArc can only use XeMFG (Intel's XeSS frame generation run by MFG Unlocker).</summary>
+    public enum GpuClass { NvidiaRtx20to40, NvidiaRtx50, Unsupported, AmdRadeonRx, IntelArc }
 
     /// <summary>Read-only system queries. Each one is wrapped so a failure gives an empty or null answer, never an exception.</summary>
     public static class SystemInfo
     {
         private static readonly Regex GeForceRtx = new Regex(@"\bRTX\s*(\d{4})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex RadeonRx = new Regex(@"\bRadeon\b.*\bRX\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex IntelArc = new Regex(@"\bIntel\b.*\bArc\b(\s*\(TM\))?\s*[AB]\d{3}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex AdaWord = new Regex(@"\bAda\b|Quadro", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public static IReadOnlyList<string> GpuNames()
@@ -52,7 +55,33 @@ namespace MFGUnlockerGUI.Core
                 if (n >= 5000 && n < 6000) return GpuClass.NvidiaRtx50;
                 if (n >= 2000 && n < 5000) best = GpuClass.NvidiaRtx20to40;
             }
+            if (best != GpuClass.Unsupported) return best;   // an RTX card always wins over AMD/Intel
+            foreach (var name in gpuNames)
+            {
+                if (string.IsNullOrEmpty(name)) continue;
+                if (RadeonRx.IsMatch(name)) return GpuClass.AmdRadeonRx;
+                if (IntelArc.IsMatch(name)) best = GpuClass.IntelArc;
+            }
             return best;
+        }
+
+        /// <summary>True for cards whose only route is XeMFG (AMD Radeon RX, Intel Arc).</summary>
+        public static bool IsXeMfgOnly(GpuClass c)
+        {
+            return c == GpuClass.AmdRadeonRx || c == GpuClass.IntelArc;
+        }
+
+        /// <summary>Plain words for the status line, e.g. "RTX 20 to 40 series".</summary>
+        public static string Describe(GpuClass c)
+        {
+            switch (c)
+            {
+                case GpuClass.NvidiaRtx50: return "RTX 50 series";
+                case GpuClass.NvidiaRtx20to40: return "RTX 20 to 40 series";
+                case GpuClass.AmdRadeonRx: return "XeMFG only, untested on AMD";
+                case GpuClass.IntelArc: return "XeMFG only, untested on Intel";
+                default: return "not supported yet";
+            }
         }
 
         /// <summary>True when any GeForce RTX 30xx (desktop or Laptop) is present.</summary>

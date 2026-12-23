@@ -407,7 +407,7 @@ namespace MFGUnlockerGUI.UI
 
         /// <summary>
         /// Fills the Game picker: every game with an installed record, the listed games found on this PC, and the
-        /// open game ("... — not installed yet") when it is neither; selects the one now shown.
+        /// open game ("... — mod not applied") when it is neither; selects the one now shown.
         /// </summary>
         private void RefreshApplied()
         {

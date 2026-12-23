@@ -85,12 +85,12 @@ namespace MFGUnlockerGUI.Tests
         }
 
         [Fact]
-        public void Entries_OpenUnrecordedGame_GetsNotInstalledYetEntry()
+        public void Entries_OpenUnrecordedGame_GetsModNotAppliedEntry()
         {
             var e = AppliedGames.BuildEntries(new[] { Rec(@"C:\Games\Alpha", "winmm.dll", "v1") }, @"G:\Games\The Witcher 3 Wild Hunt GOTY\");
             Assert.Equal(2, e.Count);
             var open = e.Single(x => !x.Recorded);
-            Assert.Equal("The Witcher 3 Wild Hunt GOTY \u2014 not installed yet", open.Text);
+            Assert.Equal("The Witcher 3 Wild Hunt GOTY \u2014 mod not applied", open.Text);
             Assert.Equal(@"G:\Games\The Witcher 3 Wild Hunt GOTY\", open.Root);
         }
 
@@ -103,12 +103,12 @@ namespace MFGUnlockerGUI.Tests
         }
 
         [Fact]
-        public void Entries_OpenGameWithRecordButNoInstall_ShownAsNotInstalledYet()
+        public void Entries_OpenGameWithRecordButNoInstall_ShownAsModNotApplied()
         {
             var e = AppliedGames.BuildEntries(new[] { Rec(@"C:\Games\Alpha", null, "v1") }, @"C:\Games\Alpha");
             Assert.Single(e);
             Assert.False(e[0].Recorded);
-            Assert.Equal("Alpha \u2014 not installed yet", e[0].Text);
+            Assert.Equal("Alpha \u2014 mod not applied", e[0].Text);
         }
     }
 }

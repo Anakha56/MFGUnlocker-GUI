@@ -183,7 +183,7 @@ namespace MFGUnlockerGUI.Tests
         public void Picker_InstalledFirst_ThenFound()
         {
             var e = AppliedGames.BuildEntries(new[] { Rec(@"C:\G\Zed") }, null, new[] { Det("Alan Wake 2", @"C:\G\AW2") });
-            Assert.Equal(new[] { "Zed \u2014 version.dll (v1)", "Alan Wake 2 \u2014 on the official list, not installed yet" }, e.Select(x => x.Text).ToArray());
+            Assert.Equal(new[] { "Zed \u2014 version.dll (v1)", "Alan Wake 2 \u2014 on the official list, mod not applied" }, e.Select(x => x.Text).ToArray());
             Assert.Equal(new[] { true, false }, e.Select(x => x.Recorded).ToArray());
         }
 
@@ -206,7 +206,7 @@ namespace MFGUnlockerGUI.Tests
         public void Picker_FoundGameOpen_OneEntry()
         {
             var e = Assert.Single(AppliedGames.BuildEntries(null, @"C:\G\AW2\", new[] { Det("Alan Wake 2", @"C:\G\AW2") }));
-            Assert.Equal("Alan Wake 2 \u2014 on the official list, not installed yet", e.Text);
+            Assert.Equal("Alan Wake 2 \u2014 on the official list, mod not applied", e.Text);
         }
 
         [Fact]

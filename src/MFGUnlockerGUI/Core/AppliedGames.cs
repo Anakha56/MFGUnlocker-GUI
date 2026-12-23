@@ -26,7 +26,7 @@ namespace MFGUnlockerGUI.Core
 
         /// <summary>
         /// Entries for the Game picker: every game this tool has installed into, then the listed games found on this PC,
-        /// plus the game now open ("folder — not installed yet") when it is neither. Installed first, then by text.
+        /// plus the game now open ("folder — mod not applied") when it is neither. Installed first, then by text.
         /// </summary>
         public static List<Entry> BuildEntries(IEnumerable<GameRecord> records, string openRoot, IEnumerable<DetectedGame> found = null)
         {
@@ -40,12 +40,12 @@ namespace MFGUnlockerGUI.Core
                 list.Add(new Entry
                 {
                     Root = f.Root,
-                    Text = f.Title + " — on the official list, not installed yet"
+                    Text = f.Title + " — on the official list, mod not applied"
                         + (extra.Count(o => o.Title == f.Title) > 1 ? " (" + f.Root + ")" : "")
                 });
             if (!string.IsNullOrEmpty(openRoot) &&
                 !list.Any(e => string.Equals(Trim(e.Root), Trim(openRoot), StringComparison.OrdinalIgnoreCase)))
-                list.Add(new Entry { Root = openRoot, Text = FolderName(openRoot) + " — not installed yet", Recorded = false });
+                list.Add(new Entry { Root = openRoot, Text = FolderName(openRoot) + " — mod not applied", Recorded = false });
             return list.OrderByDescending(e => e.Recorded).ThenBy(e => e.Text, StringComparer.OrdinalIgnoreCase).ToList();
         }
 

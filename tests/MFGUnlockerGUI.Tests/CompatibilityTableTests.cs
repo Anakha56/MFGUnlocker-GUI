@@ -17,10 +17,10 @@ namespace MFGUnlockerGUI.Tests
         }
 
         [Fact]
-        public void Parses35Games()
+        public void BuiltInList_ParsesEveryGame()
         {
             var t = T();
-            Assert.Equal(38, t.Games.Count); // brief said 35; the embedded 2026-11-08 doc has 38 rows
+            Assert.Equal(49, t.Games.Count); // rows in the embedded copy taken 2026-12-23
             Assert.Equal("built-in", t.Source);
             var c = t.Games.Single(g => g.Game == "Cyberpunk 2077");
             Assert.Equal(new[] { "xinput9_1_0.dll" }, c.Use);

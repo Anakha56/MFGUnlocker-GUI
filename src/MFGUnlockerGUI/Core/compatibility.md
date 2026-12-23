@@ -1,4 +1,4 @@
-[README](../README.md) · [Install](install.md) · [Using the menu](menu.md) · **Game compatibility** · [OptiScaler](optiscaler.md) · [XeMFG](xemfg.md) · [Troubleshooting](troubleshooting.md)
+[README](../README.md) · [Install](install.md) · [Using the menu](menu.md) · **Game compatibility** · [Games without DLSS](scene-feed.md) · [OptiScaler](optiscaler.md) · [XeMFG](xemfg.md) · [Troubleshooting](troubleshooting.md)
 
 # Game compatibility
 
@@ -18,14 +18,14 @@ stops working, try the next one and [tell us](#reporting-a-game).
 | AMD Radeon | No | Yes |
 | Intel Arc | No | [Experimental](xemfg.md#intel-arc) |
 
-DLSS MFG needs a game with a Streamline DLSS Frame Generation integration. RTX
-50, RTX 40, RTX 30 and RTX 20 have DirectX 12 and experimental Vulkan paths, and
-Dynamic MFG is unavailable on Vulkan. Available modes depend on the GPU, the
+DLSS MFG runs in games with a Streamline DLSS Frame Generation integration, and
+in DirectX 11, DirectX 12 and Vulkan [games without DLSS](scene-feed.md). RTX 50, RTX
+40, RTX 30 and RTX 20 have DirectX 12 and experimental Vulkan paths, and Dynamic
+MFG is unavailable on Vulkan. Available modes depend on the GPU, the
 active runtime and NVIDIA's per game MFG override maximum. XeMFG runs through
 [OptiScaler](optiscaler.md) or, experimentally, as
 [XeMFG standalone](xemfg.md#xemfg-standalone) in DirectX 12 and Vulkan games.
-In DirectX 11 games, use OptiScaler: MFG Unlocker's menu and XeMFG standalone
-need DirectX 12 or Vulkan.
+In DirectX 11 games, MFG Unlocker's menu and [DLSS 5](menu.md#dlss-5) run too.
 
 ## Choosing a filename
 
@@ -47,8 +47,9 @@ need DirectX 12 or Vulkan.
    | `dsound.dll` | FF7RebirthFix and some ASI loaders |
 
 4. Start the game and press **Backspace**. If the menu does not appear and no
-   `RTXMFG-*.log` was written beside the executable (or in `%TEMP%`), the game
-   did not load that name: close it, rename the DLL and try again.
+   `RTXMFG-*.log` was written in the `MFG-Unlocker` folder beside the
+   executable (or in `%TEMP%`), the game did not load that name: close it,
+   rename the DLL and try again.
 
 A game with its own `dxgi.dll` mod (ReShade, Special K) can hide MFG Unlocker's
 menu or stop XeMFG standalone even when the name is right.
@@ -58,6 +59,16 @@ menu or stop XeMFG standalone even when the name is right.
 **Use** is the name with the most reliable working reports. **Also loaded**
 names worked for some players. **Don't use** names were not loaded, or clash
 with the game or a common mod.
+
+Games marked \* never had DLSS and run through the
+[scene feed](scene-feed.md#setting-it-up). It isn't limited to these games: try
+it in any 64-bit DirectX 11, DirectX 12 or Vulkan game.
+
+Games marked † also need [REFramework](https://github.com/praydog/REFramework-nightly/releases),
+or they usually crash at launch with MFG Unlocker installed. Use the latest
+nightly, put its `dinput8.dll` beside the game's executable, and give MFG
+Unlocker the name in the table. Resident Evil Requiem can run without it, but
+install it there too if you have problems.
 
 | Game | Use | Also loaded | Don't use |
 |---|---|---|---|
@@ -71,34 +82,45 @@ with the game or a common mod.
 | Crimson Desert | `d3d12.dll` | | `version.dll`, `dinput8.dll` (not loaded); `winmm.dll` (game's mod loader) |
 | Cyberpunk 2077 | `xinput9_1_0.dll` | `dxgi.dll`, `d3d12.dll` | `version.dll` (CET), `winmm.dll` (RED4ext), `dinput8.dll` (not loaded) |
 | DOOM: The Dark Ages (Vulkan) | `winmm.dll` | | |
-| Dragon's Dogma 2 | `winmm.dll` | | |
+| Dragon's Dogma 2 † | `winmm.dll` | | `dinput8.dll` (REFramework) |
 | Dying Light 2 | `winmm.dll` | `version.dll` | |
 | Dying Light: The Beast | `winmm.dll` | | |
-| Enshrouded (Vulkan) | `winmm.dll` | | |
+| Elden Ring \* (offline, Easy Anti-Cheat not running) | `dinput8.dll` | | |
+| Enshrouded (Vulkan) | `winmm.dll` | `dinput8.dll` | |
+| Fallout 4 \* | `winhttp.dll` | | |
 | Farming Simulator 25 | `dinput8.dll` | `version.dll` | |
 | Final Fantasy VII Rebirth | `version.dll` | `dxgi.dll` | `dsound.dll` if FF7RebirthFix uses it |
+| God of War (2018) | `version.dll` | | |
 | Gothic 1 Remake | `version.dll` | `winmm.dll` | |
 | Hogwarts Legacy | `version.dll` | | |
 | Indiana Jones and the Great Circle (Vulkan) | `dinput8.dll` | | |
+| Kerbal Space Program 2 \* | `winmm.dll` | | |
 | Marvel's Spider-Man 2 | `version.dll` | | |
 | Microsoft Flight Simulator 2020 | `version.dll` (Steam), `dinput8.dll` (Store) | | |
 | Microsoft Flight Simulator 2024 | `version.dll` | `dinput8.dll`, `d3d12.dll` | |
-| Monster Hunter Wilds | `version.dll` | `winmm.dll` | `dinput8.dll` (REFramework) |
+| Mirror's Edge Catalyst \* | `dxgi.dll` | | |
+| Monster Hunter Wilds † | `version.dll` | `winmm.dll` | `dinput8.dll` (REFramework) |
 | Onimusha: Way of the Sword | `winmm.dll` | | `version.dll` (crash) |
 | Phantom Blade Zero | `version.dll` | `dxgi.dll` | `winmm.dll` (the game's own) |
 | Planet Zoo 2 | `winmm.dll` | | `dxgi.dll` (breaks HDR) |
-| Pragmata | `version.dll` | | |
+| Pragmata † | `version.dll` | | `dinput8.dll` (REFramework) |
 | Resident Evil Requiem | `version.dll` | `dxgi.dll` | `dinput8.dll` (REFramework) |
 | S.T.A.L.K.E.R. 2 | `version.dll` | `d3d12.dll` | `dxgi.dll` (not loaded) |
+| Sekiro: Shadows Die Twice \* | `dinput8.dll` | | |
 | Silent Hill: Townfall | `version.dll` | | |
 | Star Wars: Galactic Racer | `version.dll` | `dxgi.dll` | |
+| Star Wars Jedi: Fallen Order \* | `winhttp.dll` | | `winmm.dll` (not loaded) |
+| Subnautica \* | `winmm.dll` | | |
 | Subnautica 2 | `version.dll` | | |
 | The Blood of Dawnwalker | `version.dll` | | |
 | The First Descendant | `dxgi.dll` | | |
+| The Forest \* | `winmm.dll` | | |
 | The Last of Us Part II | `dinput8.dll` | | |
 | The Witcher 3 | `winmm.dll` | `version.dll`, `d3d11.dll` | `dxgi.dll` if ReShade uses it |
+| Vampire Survivors \* | `winmm.dll` | | |
 | Where Winds Meet | `winmm.dll` | | |
 | Wuthering Waves | `version.dll` | `dxgi.dll` | `dinput8.dll`, `winmm.dll`, `d3d12.dll` (no menu on V1.3) |
+| XCOM 2 and War of the Chosen \* | `dinput8.dll`, beside each game's own executable | | |
 
 ### Through OptiScaler
 
@@ -111,15 +133,30 @@ Desert, Cyberpunk 2077, DOOM: The Dark Ages, Dying Light 2, Enshrouded,
 Forza Motorsport, GTA: The Trilogy (San Andreas, Vice City), Hitman World of
 Assassination, Marvel's Spider-Man Remastered, Neverness to Everness, No Man's
 Sky, No Rest for the Wicked, Red Dead Redemption 2, Resident Evil Requiem,
-Silent Hill: Townfall, Subnautica 2, Tainted Grail: The Fall of Avalon,
+Silent Hill: Townfall, Subnautica 2, SWORN, Tainted Grail: The Fall of Avalon,
 The Ascent, The Last of Us Part II, The Witcher 3, X4: Foundations.
 
-Arknights: Endfield, DOOM: The Dark Ages and Red Dead Redemption 2 need
-[our OptiScaler build](optiscaler.md).
+Arknights: Endfield, DOOM: The Dark Ages and Red Dead Redemption 2 ran with
+[our OptiScaler build](optiscaler.md#which-optiscaler-build).
 
-## The Witcher 3: path traced hair
+## Path traced hair
 
-**Path traced HairWorks on RTX 40.** A hair compatibility path built into the
+**RTX Hair on RTX 40 and RTX 30.** In DirectX 12 games with NVIDIA RTX Hair,
+which needs an RTX 50, MFG Unlocker turns the game's hair strands into
+triangles its path tracer can trace, so the game offers RTX Hair on RTX 40 and
+RTX 30 too. It is on by default and needs `dxcompiler.dll` and `dxil.dll`
+beside the game. To turn it off, put an `RTXMFG.RtxHair.ini` in the
+`MFG-Unlocker` folder beside the game's exe with `Universal=0` under
+`[RtxHair]`. Support is experimental. Vulkan
+games with RTX Hair, such as Indiana Jones and the Great Circle, are converted
+the same way and need no extra files. `DumpSpirv=1` under `[RtxHair]` writes
+the game's hair shaders to an `RTXMFG-hair-spirv` folder in `MFG-Unlocker`, for
+bug reports. The menu's **Path traced hair** section appears once the game
+asks for RTX Hair, and says why when it cannot turn on.
+
+### The Witcher 3
+
+**Path traced HairWorks in The Witcher 3 on RTX 40.** A hair compatibility path built into the
 mod, for supported Witcher 3 DirectX 12 builds, retains the game's hair
 materials and shading while bringing animated strands into its path traced
 lighting.

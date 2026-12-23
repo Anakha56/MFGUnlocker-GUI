@@ -70,6 +70,12 @@ generation. See dashdogy's [XeMFG page](https://github.com/dashdogy/MFG-Unlocker
 > **XeMFG on AMD and Intel cards is untested with this tool.** It was built from
 > dashdogy's instructions and tested only on an RTX 3090. If you try it on an AMD or
 > Intel card, a report (working or not) in this project's Issues is very welcome.
+>
+> **On the RTX 3090:** in The Outer Worlds 2 it worked with MFG Unlocker V1.8.1 (3x,
+> about 40 to 120 fps, one short session). With the older V1.7.0 it didn't start in that
+> game and crashed The Witcher 3, which hasn't been retested yet. Use V1.8.1 or newer.
+> If a game crashes with XeMFG on, uninstall with the settings box ticked: that switches
+> it off again.
 
 **Windows may warn you** the first time you run a downloaded copy, because the
 program isn't code-signed. If you choose to run it anyway, that's your decision.
@@ -81,6 +87,7 @@ Settings and backups are kept in `%LOCALAPPDATA%\MFGUnlockerGUI\`.
 
 Plans, not promises, and no dates:
 
+- **Games that never had DLSS:** MFG Unlocker V1.8.0 can add DLSS and frame generation to them. This tool doesn't set that up yet (see dashdogy's [guide](https://github.com/dashdogy/MFG-Unlocker/blob/main/docs/scene-feed.md)).
 - **OptiScaler:** installing MFG Unlocker as an OptiScaler plugin (dashdogy's other route for AMD and Intel cards, and for XeMFG in more games).
 - **More games tested**, with results shared back to dashdogy's compatibility list.
 

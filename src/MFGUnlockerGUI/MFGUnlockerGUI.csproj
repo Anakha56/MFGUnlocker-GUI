@@ -10,6 +10,8 @@
     <AssemblyName>MFGUnlockerGUI</AssemblyName>
     <Nullable>disable</Nullable>
     <DebugType>none</DebugType>
+    <Version>0.2.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Core\compatibility.md" LogicalName="compatibility.md" />

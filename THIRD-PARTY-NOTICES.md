@@ -5,7 +5,7 @@
 `src/MFGUnlockerGUI/Core/compatibility.md` is a copy of
 [`docs/compatibility.md`](https://github.com/dashdogy/MFG-Unlocker/blob/main/docs/compatibility.md)
 from [dashdogy/MFG-Unlocker](https://github.com/dashdogy/MFG-Unlocker), taken on
-2026-11-08. It is built into the program as an offline fallback; when online, the
+2026-12-23. It is built into the program as an offline fallback; when online, the
 program reads the current version from that page. It is used under this licence:
 
 ```
